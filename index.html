@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#667eea">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="PartnerSync">
+  <title>PartnerSync</title>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-database-compat.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Nunito', 'Segoe UI', sans-serif; }
+    #root { min-height: 100vh; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+
+    // Firebase Configuration - Replace with your config
+    const firebaseConfig = {
+      apiKey: "AIzaSyC1T2MASUpa3Y4RhDT5IGwnEVh_4j6ZxxU",
+      authDomain: "partnersync-a3557.firebaseapp.com",
+      databaseURL: "https://partnersync-a3557-default-rtdb.firebaseio.com",
+      projectId: "partnersync-a3557",
+      storageBucket: "partnersync-a3557.firebasestorage.app",
+      messagingSenderId: "10280845654",
+      appId: "1:10280845654:web:6fea66e8189d07ffe456f7"
+    };
+
+    // Initialize Firebase
+    const app = firebase.initializeApp(firebaseConfig);
+    const database = firebase.database();
+
+    // Storage helper
+    const storage = {
+      get: async (key) => {
+        try {
+          const snapshot = await database.ref(`partnersync/${key}`).get();
+          if (snapshot.exists()) {
+            return { value: snapshot.val() };
+          }
+          return null;
+        } catch (e) {
+          console.error('Firebase get error:', e);
+          return null;
+        }
+      },
+      set: async (key, value) => {
+        try {
+          await database.ref(`partnersync/${key}`).set(value);
+          return { key, value };
+        } catch (e) {
+          console.error('Firebase set error:', e);
+          return null;
+        }
+      }
+    };
+
+    // Icons
+    const Icons = {
+      Calendar: () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>,
+      Check: () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><polyline points="20 6 9 17 4 12"/></svg>,
+      Plus: () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>,
+      Heart: () => <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>,
+      Home: () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>,
+      Users: () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>,
+      Refresh: () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>,
+      Trash: () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>,
+      Bell: () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>,
+      Chart: () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>,
+    };
+
+    function PartnerSyncApp() {
+      const [currentUser, setCurrentUser] = useState(null);
+      const [activeTab, setActiveTab] = useState('personal');
+      const [settings, setSettings] = useState({ 
+        partner1Name: 'Partner 1', 
+        partner2Name: 'Partner 2',
+        partner1Birthday: '',
+        partner2Birthday: '',
+        partner1Phone: '',
+        partner2Phone: '',
+        anniversary: ''
+      });
+      const [isLoading, setIsLoading] = useState(true);
+      const [showPartnerInfo, setShowPartnerInfo] = useState(false);
+      const [editingPartnerInfo, setEditingPartnerInfo] = useState(false);
+      const [personalItems, setPersonalItems] = useState([]);
+      const [sharedItems, setSharedItems] = useState([]);
+      const [chores, setChores] = useState([]);
+      const [choreHistory, setChoreHistory] = useState([]);
+      const [newItemText, setNewItemText] = useState('');
+      const [newItemType, setNewItemType] = useState('task');
+      const [newItemDate, setNewItemDate] = useState('');
+      const [saveToShared, setSaveToShared] = useState(false);
+      const [showAddForm, setShowAddForm] = useState(false);
+      const [showHistory, setShowHistory] = useState(false);
+      const [editingSettings, setEditingSettings] = useState(false);
+      const [filterBy, setFilterBy] = useState('all');
+      const [calendarDate, setCalendarDate] = useState(new Date());
+      const [selectedDay, setSelectedDay] = useState(null);
+      const [newChoreAssignee, setNewChoreAssignee] = useState(1);
+      const [newChorePermanent, setNewChorePermanent] = useState(false);
+
+      useEffect(() => { loadAllData(); }, []);
+      useEffect(() => { if (currentUser) { loadPersonalData(); loadSharedData(); } }, [currentUser]);
+      useEffect(() => { if (currentUser && activeTab === 'personal') { loadPersonalData(); } }, [activeTab]);
+
+      const loadAllData = async () => {
+        setIsLoading(true);
+        try {
+          const savedSettings = await storage.get('settings');
+          if (savedSettings?.value) setSettings(JSON.parse(savedSettings.value));
+          const savedShared = await storage.get('shared');
+          if (savedShared?.value) setSharedItems(JSON.parse(savedShared.value));
+          const savedChores = await storage.get('chores');
+          if (savedChores?.value) setChores(JSON.parse(savedChores.value));
+          const savedHistory = await storage.get('choreHistory');
+          if (savedHistory?.value) setChoreHistory(JSON.parse(savedHistory.value));
+        } catch (e) { console.log('No existing data found'); }
+        setIsLoading(false);
+      };
+
+      const loadPersonalData = async () => {
+        try {
+          const key = currentUser === 1 ? 'partner1-items' : 'partner2-items';
+          const saved = await storage.get(key);
+          if (saved?.value) setPersonalItems(JSON.parse(saved.value));
+          else setPersonalItems([]);
+        } catch (e) { setPersonalItems([]); }
+      };
+
+      const loadSharedData = async () => {
+        try {
+          const savedShared = await storage.get('shared');
+          if (savedShared?.value) setSharedItems(JSON.parse(savedShared.value));
+          const savedChores = await storage.get('chores');
+          if (savedChores?.value) setChores(JSON.parse(savedChores.value));
+          const savedHistory = await storage.get('choreHistory');
+          if (savedHistory?.value) setChoreHistory(JSON.parse(savedHistory.value));
+        } catch (e) { console.log('Error loading shared data'); }
+      };
+
+      const savePersonalData = async (items) => {
+        const key = currentUser === 1 ? 'partner1-items' : 'partner2-items';
+        await storage.set(key, JSON.stringify(items));
+      };
+      const saveSharedData = async (items) => { await storage.set('shared', JSON.stringify(items)); };
+      const saveChores = async (choreList) => { await storage.set('chores', JSON.stringify(choreList)); };
+      const saveChoreHistory = async (history) => { await storage.set('choreHistory', JSON.stringify(history)); };
+      const saveSettings = async (newSettings) => { await storage.set('settings', JSON.stringify(newSettings)); setSettings(newSettings); };
+
+      const getPartnerName = (num) => num === 1 ? settings.partner1Name : settings.partner2Name;
+      const getPartnerNum = () => currentUser === 1 ? 2 : 1;
+
+      const addItem = async (isShared = false) => {
+        if (!newItemText.trim()) return;
+        const newItem = {
+          id: Date.now(),
+          text: newItemText.trim(),
+          type: newItemType,
+          date: newItemDate || null,
+          completed: false,
+          createdBy: currentUser,
+          createdAt: new Date().toISOString()
+        };
+        if (isShared) {
+          const updated = [...sharedItems, newItem];
+          setSharedItems(updated);
+          await saveSharedData(updated);
+        } else {
+          const updated = [...personalItems, newItem];
+          setPersonalItems(updated);
+          await savePersonalData(updated);
+        }
+        setNewItemText('');
+        setNewItemType('task');
+        setNewItemDate('');
+        setShowAddForm(false);
+      };
+
+      const toggleComplete = async (id, isShared) => {
+        if (isShared) {
+          const updated = sharedItems.map(item => item.id === id ? {...item, completed: !item.completed} : item);
+          setSharedItems(updated);
+          await saveSharedData(updated);
+        } else {
+          const updated = personalItems.map(item => item.id === id ? {...item, completed: !item.completed} : item);
+          setPersonalItems(updated);
+          await savePersonalData(updated);
+        }
+      };
+
+      const deleteItem = async (id, isShared) => {
+        if (isShared) {
+          const updated = sharedItems.filter(item => item.id !== id);
+          setSharedItems(updated);
+          await saveSharedData(updated);
+        } else {
+          const updated = personalItems.filter(item => item.id !== id);
+          setPersonalItems(updated);
+          await savePersonalData(updated);
+        }
+      };
+
+      const moveToShared = async (id) => {
+        const item = personalItems.find(i => i.id === id);
+        if (!item) return;
+        const updatedPersonal = personalItems.filter(i => i.id !== id);
+        setPersonalItems(updatedPersonal);
+        await savePersonalData(updatedPersonal);
+        const updatedShared = [...sharedItems, {...item, id: Date.now()}];
+        setSharedItems(updatedShared);
+        await saveSharedData(updatedShared);
+      };
+
+      const markChoreDone = async (chore) => {
+        const entry = { id: Date.now(), choreId: chore.id, choreName: chore.name, completedBy: currentUser, completedAt: new Date().toISOString() };
+        const updatedHistory = [entry, ...choreHistory].slice(0, 100);
+        setChoreHistory(updatedHistory);
+        await saveChoreHistory(updatedHistory);
+        if (!chore.permanent) {
+          const updatedChores = chores.map(c => c.id === chore.id ? {...c, assignedTo: c.assignedTo === 1 ? 2 : 1, lastRotated: new Date().toISOString()} : c);
+          setChores(updatedChores);
+          await saveChores(updatedChores);
+        }
+      };
+
+      const addChore = async () => {
+        if (!newItemText.trim()) return;
+        const newChore = { id: Date.now(), name: newItemText.trim(), assignedTo: newChoreAssignee, permanent: newChorePermanent, lastRotated: new Date().toISOString() };
+        const updated = [...chores, newChore];
+        setChores(updated);
+        await saveChores(updated);
+        setNewItemText('');
+        setNewChorePermanent(false);
+        setNewChoreAssignee(1);
+        setShowAddForm(false);
+      };
+
+      const deleteChore = async (id) => {
+        const updated = chores.filter(c => c.id !== id);
+        setChores(updated);
+        await saveChores(updated);
+      };
+
+      const getMyChoresTasks = () => {
+        return chores.filter(chore => !chore.permanent && chore.assignedTo === currentUser)
+          .map(chore => ({ id: `chore-task-${chore.id}`, text: `${chore.name} (your turn)`, type: 'task', date: null, completed: false, linkedChoreId: chore.id, isChoreTask: true }));
+      };
+
+      const filterItems = (items) => {
+        if (filterBy === 'all') return items;
+        if (filterBy === 'mine') return items.filter(item => item.createdBy === currentUser || item.isChoreTask);
+        if (filterBy === 'partner') return items.filter(item => item.createdBy === getPartnerNum());
+        return items;
+      };
+
+      const getMyPartnerInfo = () => {
+        const partnerNum = currentUser === 1 ? 2 : 1;
+        return {
+          name: partnerNum === 1 ? settings.partner1Name : settings.partner2Name,
+          birthday: partnerNum === 1 ? settings.partner1Birthday : settings.partner2Birthday,
+          phone: partnerNum === 1 ? settings.partner1Phone : settings.partner2Phone,
+          anniversary: settings.anniversary
+        };
+      };
+
+      const formatDate = (dateStr) => {
+        if (!dateStr) return '';
+        const date = new Date(dateStr + 'T00:00:00');
+        return date.toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
+      };
+
+      const formatTimeAgo = (dateString) => {
+        const date = new Date(dateString);
+        const now = new Date();
+        const diffMs = now - date;
+        const diffMins = Math.floor(diffMs / 60000);
+        const diffHours = Math.floor(diffMs / 3600000);
+        const diffDays = Math.floor(diffMs / 86400000);
+        if (diffMins < 1) return 'just now';
+        if (diffMins < 60) return `${diffMins}m ago`;
+        if (diffHours < 24) return `${diffHours}h ago`;
+        if (diffDays === 1) return 'yesterday';
+        if (diffDays < 7) return `${diffDays} days ago`;
+        return date.toLocaleDateString();
+      };
+
+      const getLastCompleted = (choreId) => choreHistory.find(h => h.choreId === choreId);
+
+      const getCalendarDays = () => {
+        const year = calendarDate.getFullYear();
+        const month = calendarDate.getMonth();
+        const firstDay = new Date(year, month, 1);
+        const lastDay = new Date(year, month + 1, 0);
+        const startPadding = firstDay.getDay();
+        const daysInMonth = lastDay.getDate();
+        const days = [];
+        for (let i = 0; i < startPadding; i++) days.push({ day: null, items: [] });
+        for (let day = 1; day <= daysInMonth; day++) {
+          const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+          const dayItems = [...personalItems, ...sharedItems].filter(item => item.date === dateStr);
+          days.push({ day, date: dateStr, items: dayItems });
+        }
+        return days;
+      };
+
+      const prevMonth = () => setCalendarDate(new Date(calendarDate.getFullYear(), calendarDate.getMonth() - 1, 1));
+      const nextMonth = () => setCalendarDate(new Date(calendarDate.getFullYear(), calendarDate.getMonth() + 1, 1));
+      const formatMonthYear = (date) => date.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+      const isToday = (dateStr) => {
+        const today = new Date();
+        return dateStr === `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+      };
+
+      const getAnalytics = () => {
+        const allItems = [...personalItems, ...sharedItems];
+        const completedItems = allItems.filter(i => i.completed);
+        const partner1Chores = choreHistory.filter(h => h.completedBy === 1);
+        const partner2Chores = choreHistory.filter(h => h.completedBy === 2);
+        const weekAgo = new Date(); weekAgo.setDate(weekAgo.getDate() - 7);
+        const recentChores = choreHistory.filter(h => new Date(h.completedAt) > weekAgo);
+        return {
+          total: allItems.length,
+          completed: completedItems.length,
+          pending: allItems.length - completedItems.length,
+          completionRate: allItems.length > 0 ? Math.round((completedItems.length / allItems.length) * 100) : 0,
+          partner1: { name: settings.partner1Name, choresCompleted: partner1Chores.length, recentChores: recentChores.filter(h => h.completedBy === 1).length },
+          partner2: { name: settings.partner2Name, choresCompleted: partner2Chores.length, recentChores: recentChores.filter(h => h.completedBy === 2).length },
+          totalChoresCompleted: choreHistory.length,
+          recurringTasks: chores.length
+        };
+      };
+
+      // Loading screen
+      if (isLoading) {
+        return (
+          <div style={styles.loadingContainer}>
+            <div style={styles.logo}><Icons.Heart /></div>
+            <p>Loading PartnerSync...</p>
+          </div>
+        );
+      }
+
+      // Login screen
+      if (!currentUser) {
+        return (
+          <div style={styles.loginContainer}>
+            <div style={styles.loginCard}>
+              <div style={styles.logoContainer}>
+                <div style={styles.logo}><Icons.Heart /></div>
+                <h1 style={styles.appTitle}>PartnerSync</h1>
+                <p style={styles.tagline}>Stay in sync, together</p>
+              </div>
+              {editingSettings ? (
+                <div style={styles.settingsForm}>
+                  <input type="text" value={settings.partner1Name} onChange={(e) => setSettings({...settings, partner1Name: e.target.value})} placeholder="Partner 1 name" style={styles.settingsInput} />
+                  <input type="text" value={settings.partner2Name} onChange={(e) => setSettings({...settings, partner2Name: e.target.value})} placeholder="Partner 2 name" style={styles.settingsInput} />
+                  <button onClick={() => { saveSettings(settings); setEditingSettings(false); }} style={styles.saveButton}>Save Names</button>
+                </div>
+              ) : (
+                <>
+                  <p style={styles.whoAreYou}>Who are you?</p>
+                  <div style={styles.partnerButtons}>
+                    <button onClick={() => setCurrentUser(1)} style={{...styles.partnerButton, ...styles.partner1Button}}>{settings.partner1Name}</button>
+                    <button onClick={() => setCurrentUser(2)} style={{...styles.partnerButton, ...styles.partner2Button}}>{settings.partner2Name}</button>
+                  </div>
+                  <button onClick={() => setEditingSettings(true)} style={styles.editNamesButton}>Edit names</button>
+                </>
+              )}
+            </div>
+          </div>
+        );
+      }
+
+      const partnerInfo = getMyPartnerInfo();
+
+      return (
+        <div style={styles.container}>
+          {/* Header */}
+          <header style={styles.header}>
+            <div style={styles.headerLeft}>
+              <span style={styles.greeting}>Hi, {getPartnerName(currentUser)}</span>
+            </div>
+            <button onClick={() => setCurrentUser(null)} style={styles.switchButton}>Switch</button>
+          </header>
+
+          {/* Partner Info Card */}
+          <div style={styles.partnerInfoBar}>
+            <button onClick={() => setShowPartnerInfo(!showPartnerInfo)} style={styles.partnerInfoToggle}>
+              <Icons.Heart />
+              <span>{partnerInfo.name}'s Info</span>
+              <span style={styles.expandIcon}>{showPartnerInfo ? '▲' : '▼'}</span>
+            </button>
+            {showPartnerInfo && (
+              <div style={styles.partnerInfoCard}>
+                {editingPartnerInfo ? (
+                  <div style={styles.partnerInfoForm}>
+                    <div style={styles.infoFormRow}>
+                      <label style={styles.infoLabel}>Birthday</label>
+                      <input type="date" value={currentUser === 1 ? settings.partner2Birthday : settings.partner1Birthday} onChange={(e) => setSettings({...settings, [currentUser === 1 ? 'partner2Birthday' : 'partner1Birthday']: e.target.value})} style={styles.infoInput} />
+                    </div>
+                    <div style={styles.infoFormRow}>
+                      <label style={styles.infoLabel}>Phone</label>
+                      <input type="tel" value={currentUser === 1 ? settings.partner2Phone : settings.partner1Phone} onChange={(e) => setSettings({...settings, [currentUser === 1 ? 'partner2Phone' : 'partner1Phone']: e.target.value})} placeholder="(555) 123-4567" style={styles.infoInput} />
+                    </div>
+                    <div style={styles.infoFormRow}>
+                      <label style={styles.infoLabel}>Anniversary</label>
+                      <input type="date" value={settings.anniversary} onChange={(e) => setSettings({...settings, anniversary: e.target.value})} style={styles.infoInput} />
+                    </div>
+                    <button onClick={() => { saveSettings(settings); setEditingPartnerInfo(false); }} style={styles.saveInfoButton}>Save</button>
+                  </div>
+                ) : (
+                  <div style={styles.partnerInfoContent}>
+                    <div style={styles.infoRow}><span style={styles.infoIcon}>🎂</span><span style={styles.infoText}>{partnerInfo.birthday ? formatDate(partnerInfo.birthday) : 'No birthday set'}</span></div>
+                    <div style={styles.infoRow}><span style={styles.infoIcon}>📱</span><span style={styles.infoText}>{partnerInfo.phone || 'No phone set'}</span></div>
+                    <div style={styles.infoRow}><span style={styles.infoIcon}>💕</span><span style={styles.infoText}>{partnerInfo.anniversary ? formatDate(partnerInfo.anniversary) : 'No anniversary set'}</span></div>
+                    <button onClick={() => setEditingPartnerInfo(true)} style={styles.editInfoButton}>Edit</button>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Navigation */}
+          <nav style={styles.nav}>
+            <button onClick={() => setActiveTab('personal')} style={{...styles.navButton, ...(activeTab === 'personal' ? styles.navButtonActive : {})}}><Icons.Home /><span>Personal</span></button>
+            <button onClick={() => setActiveTab('shared')} style={{...styles.navButton, ...(activeTab === 'shared' ? styles.navButtonActive : {})}}><Icons.Users /><span>Shared</span></button>
+            <button onClick={() => setActiveTab('chores')} style={{...styles.navButton, ...(activeTab === 'chores' ? styles.navButtonActive : {})}}><Icons.Refresh /><span>Recurring</span></button>
+            <button onClick={() => setActiveTab('data')} style={{...styles.navButton, ...(activeTab === 'data' ? styles.navButtonActive : {})}}><Icons.Chart /><span>Data</span></button>
+            <button onClick={() => setActiveTab('calendar')} style={{...styles.navButton, ...(activeTab === 'calendar' ? styles.navButtonActive : {})}}><Icons.Calendar /><span>Calendar</span></button>
+          </nav>
+
+          {/* Main Content */}
+          <main style={styles.main}>
+            {/* Personal Tab */}
+            {activeTab === 'personal' && (
+              <div style={styles.section}>
+                <h2 style={styles.sectionTitle}>Personal</h2>
+                <div style={styles.filterBar}>
+                  <button onClick={() => setFilterBy('all')} style={{...styles.filterButton, ...(filterBy === 'all' ? styles.filterButtonActive : {})}}>All</button>
+                  <button onClick={() => setFilterBy('mine')} style={{...styles.filterButton, ...(filterBy === 'mine' ? styles.filterButtonActive : {})}}>Mine</button>
+                  <button onClick={() => setFilterBy('partner')} style={{...styles.filterButton, ...(filterBy === 'partner' ? styles.filterButtonActive : {})}}>{getPartnerName(getPartnerNum())}'s</button>
+                </div>
+                <ItemList items={filterItems([...getMyChoresTasks(), ...personalItems])} onToggle={(id) => {
+                  if (typeof id === 'string' && id.startsWith('chore-task-')) {
+                    const choreId = parseInt(id.replace('chore-task-', ''));
+                    const chore = chores.find(c => c.id === choreId);
+                    if (chore) markChoreDone(chore);
+                  } else { toggleComplete(id, false); }
+                }} onDelete={(id) => { if (!(typeof id === 'string' && id.startsWith('chore-task-'))) deleteItem(id, false); }} onMoveToShared={(id) => { if (!(typeof id === 'string' && id.startsWith('chore-task-'))) moveToShared(id); }} getPartnerName={getPartnerName} currentUser={currentUser} />
+                {showAddForm && activeTab === 'personal' ? (
+                  <AddItemForm newItemText={newItemText} setNewItemText={setNewItemText} newItemType={newItemType} setNewItemType={setNewItemType} newItemDate={newItemDate} setNewItemDate={setNewItemDate} onSubmit={() => { addItem(saveToShared); setSaveToShared(false); }} onCancel={() => { setShowAddForm(false); setSaveToShared(false); }} showSharedToggle={true} saveToShared={saveToShared} setSaveToShared={setSaveToShared} />
+                ) : (
+                  <button onClick={() => setShowAddForm(true)} style={styles.addButton}><Icons.Plus /><span>Add item</span></button>
+                )}
+              </div>
+            )}
+
+            {/* Shared Tab */}
+            {activeTab === 'shared' && (
+              <div style={styles.section}>
+                <h2 style={styles.sectionTitle}>Shared Space</h2>
+                <div style={styles.filterBar}>
+                  <button onClick={() => setFilterBy('all')} style={{...styles.filterButton, ...(filterBy === 'all' ? styles.filterButtonActive : {})}}>All</button>
+                  <button onClick={() => setFilterBy('mine')} style={{...styles.filterButton, ...(filterBy === 'mine' ? styles.filterButtonActive : {})}}>Mine</button>
+                  <button onClick={() => setFilterBy('partner')} style={{...styles.filterButton, ...(filterBy === 'partner' ? styles.filterButtonActive : {})}}>{getPartnerName(getPartnerNum())}'s</button>
+                </div>
+                <ItemList items={filterItems(sharedItems)} onToggle={(id) => toggleComplete(id, true)} onDelete={(id) => deleteItem(id, true)} getPartnerName={getPartnerName} showCreator={true} currentUser={currentUser} />
+                {showAddForm && activeTab === 'shared' ? (
+                  <AddItemForm newItemText={newItemText} setNewItemText={setNewItemText} newItemType={newItemType} setNewItemType={setNewItemType} newItemDate={newItemDate} setNewItemDate={setNewItemDate} onSubmit={() => addItem(true)} onCancel={() => setShowAddForm(false)} />
+                ) : (
+                  <button onClick={() => setShowAddForm(true)} style={styles.addButton}><Icons.Plus /><span>Add shared item</span></button>
+                )}
+              </div>
+            )}
+
+            {/* Recurring Tab */}
+            {activeTab === 'chores' && (
+              <div style={styles.section}>
+                <h2 style={styles.sectionTitle}>Recurring Tasks</h2>
+                <button onClick={() => setShowHistory(!showHistory)} style={styles.historyToggle}>{showHistory ? 'Hide Log' : 'View Log'}</button>
+                {showHistory && (
+                  <div style={styles.historyList}>
+                    {choreHistory.slice(0, 20).map(entry => (
+                      <div key={entry.id} style={styles.historyItem}>
+                        <span style={styles.historyChore}>{entry.choreName}</span>
+                        <span style={styles.historyMeta}>{getPartnerName(entry.completedBy)} • {formatTimeAgo(entry.completedAt)}</span>
+                      </div>
+                    ))}
+                    {choreHistory.length === 0 && <p style={styles.emptyText}>No history yet</p>}
+                  </div>
+                )}
+                <div style={styles.choreList}>
+                  {chores.map(chore => {
+                    const lastDone = getLastCompleted(chore.id);
+                    return (
+                      <div key={chore.id} style={styles.choreCard}>
+                        <div style={styles.choreInfo}>
+                          <span style={styles.choreName}>{chore.name}</span>
+                          <span style={styles.choreAssignee}>{chore.permanent ? '★ Always ' : ''}{getPartnerName(chore.assignedTo)}'s turn</span>
+                          {lastDone && <span style={styles.lastDone}>Last: {formatTimeAgo(lastDone.completedAt)}</span>}
+                        </div>
+                        <div style={styles.choreActions}>
+                          <button onClick={() => markChoreDone(chore)} style={styles.doneButton}><Icons.Check /></button>
+                          <button onClick={() => deleteChore(chore.id)} style={styles.deleteChoreButton}><Icons.Trash /></button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                  {chores.length === 0 && <p style={styles.emptyText}>No recurring tasks yet</p>}
+                </div>
+                {showAddForm && activeTab === 'chores' ? (
+                  <div style={styles.addForm}>
+                    <input type="text" value={newItemText} onChange={(e) => setNewItemText(e.target.value)} placeholder="Chore name..." style={styles.input} />
+                    <div style={styles.formRow}>
+                      <label style={styles.formLabel}>Assign to:</label>
+                      <select value={newChoreAssignee} onChange={(e) => setNewChoreAssignee(Number(e.target.value))} style={styles.select}>
+                        <option value={1}>{settings.partner1Name}</option>
+                        <option value={2}>{settings.partner2Name}</option>
+                      </select>
+                    </div>
+                    <label style={styles.checkboxLabel}>
+                      <input type="checkbox" checked={newChorePermanent} onChange={(e) => setNewChorePermanent(e.target.checked)} />
+                      <span>Always this person's responsibility</span>
+                    </label>
+                    <div style={styles.formActions}>
+                      <button onClick={addChore} style={styles.submitButton}>Add</button>
+                      <button onClick={() => { setShowAddForm(false); setNewItemText(''); }} style={styles.cancelButton}>Cancel</button>
+                    </div>
+                  </div>
+                ) : (
+                  <button onClick={() => setShowAddForm(true)} style={styles.addButton}><Icons.Plus /><span>Add chore</span></button>
+                )}
+              </div>
+            )}
+
+            {/* Data Tab */}
+            {activeTab === 'data' && (
+              <div style={styles.section}>
+                <h2 style={styles.sectionTitle}>Analytics</h2>
+                {(() => {
+                  const analytics = getAnalytics();
+                  return (
+                    <div style={styles.analyticsContainer}>
+                      <div style={styles.statsGrid}>
+                        <div style={styles.statCard}><span style={styles.statNumber}>{analytics.total}</span><span style={styles.statLabel}>Total</span></div>
+                        <div style={styles.statCard}><span style={styles.statNumber}>{analytics.completed}</span><span style={styles.statLabel}>Done</span></div>
+                        <div style={styles.statCard}><span style={styles.statNumber}>{analytics.pending}</span><span style={styles.statLabel}>Pending</span></div>
+                        <div style={styles.statCard}><span style={styles.statNumber}>{analytics.completionRate}%</span><span style={styles.statLabel}>Rate</span></div>
+                      </div>
+                      <div style={styles.analyticsSection}>
+                        <h3 style={styles.analyticsSectionTitle}>Recurring Balance</h3>
+                        <div style={styles.balanceBar}>
+                          <div style={{...styles.balanceBarLeft, width: analytics.totalChoresCompleted > 0 ? `${(analytics.partner1.choresCompleted / analytics.totalChoresCompleted) * 100}%` : '50%'}}>{analytics.partner1.choresCompleted}</div>
+                          <div style={{...styles.balanceBarRight, width: analytics.totalChoresCompleted > 0 ? `${(analytics.partner2.choresCompleted / analytics.totalChoresCompleted) * 100}%` : '50%'}}>{analytics.partner2.choresCompleted}</div>
+                        </div>
+                        <div style={styles.balanceLabels}><span>{analytics.partner1.name}</span><span>{analytics.partner2.name}</span></div>
+                      </div>
+                    </div>
+                  );
+                })()}
+              </div>
+            )}
+
+            {/* Calendar Tab */}
+            {activeTab === 'calendar' && (
+              <div style={styles.section}>
+                <div style={styles.calendarHeader}>
+                  <button onClick={prevMonth} style={styles.calendarNavButton}>←</button>
+                  <h2 style={styles.calendarTitle}>{formatMonthYear(calendarDate)}</h2>
+                  <button onClick={nextMonth} style={styles.calendarNavButton}>→</button>
+                </div>
+                <div style={styles.calendarDayLabels}>
+                  {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((day, i) => <div key={i} style={styles.calendarDayLabel}>{day}</div>)}
+                </div>
+                <div style={styles.calendarGrid}>
+                  {getCalendarDays().map((dayData, index) => (
+                    <div key={index} style={{...styles.calendarDay, ...(dayData.day === null ? styles.calendarDayEmpty : {}), ...(dayData.date && isToday(dayData.date) ? styles.calendarDayToday : {}), ...(dayData.items?.length > 0 ? styles.calendarDayClickable : {})}} onClick={() => dayData.items?.length > 0 && setSelectedDay(dayData)}>
+                      {dayData.day && (
+                        <>
+                          <span style={styles.calendarDayNumber}>{dayData.day}</span>
+                          {dayData.items.length > 0 && <div style={styles.calendarDot}>{dayData.items.length}</div>}
+                        </>
+                      )}
+                    </div>
+                  ))}
+                </div>
+                {selectedDay && (
+                  <div style={styles.popupOverlay} onClick={() => setSelectedDay(null)}>
+                    <div style={styles.popupCard} onClick={(e) => e.stopPropagation()}>
+                      <div style={styles.popupHeader}>
+                        <h3 style={styles.popupTitle}>{new Date(selectedDay.date + 'T00:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</h3>
+                        <button onClick={() => setSelectedDay(null)} style={styles.popupClose}>✕</button>
+                      </div>
+                      <div style={styles.popupContent}>
+                        {selectedDay.items.map((item, i) => (
+                          <div key={i} style={{...styles.popupItem, ...(item.completed ? styles.popupItemCompleted : {})}}>
+                            <div style={{...styles.popupItemBadge, background: item.completed ? '#E2E8F0' : (item.type === 'task' ? '#E3F2FD' : item.type === 'event' ? '#F3E5F5' : '#FFEBEE'), color: item.completed ? '#718096' : (item.type === 'task' ? '#1565C0' : item.type === 'event' ? '#7B1FA2' : '#C62828')}}>{item.completed && '✓ '}{item.type}</div>
+                            <div style={{...styles.popupItemText, ...(item.completed ? { textDecoration: 'line-through', color: '#A0AEC0' } : {})}}>{item.text}</div>
+                            <div style={styles.popupItemMeta}>{item.completed ? '✅ Completed' : '⏳ Pending'}</div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </main>
+        </div>
+      );
+    }
+
+    // Item List Component
+    function ItemList({ items, onToggle, onDelete, onMoveToShared, getPartnerName, showCreator = false, currentUser }) {
+      const typeColors = { task: { bg: '#E3F2FD', text: '#1565C0' }, event: { bg: '#F3E5F5', text: '#7B1FA2' }, need: { bg: '#FFEBEE', text: '#C62828' } };
+      if (items.length === 0) return <div style={styles.emptyState}><p>Nothing here yet!</p></div>;
+      return (
+        <div style={styles.itemList}>
+          {items.map(item => (
+            <div key={item.id} style={{...styles.itemCard, ...(item.isChoreTask ? styles.choreTaskCard : {}), ...(item.completed ? styles.itemCompleted : {})}}>
+              <button onClick={() => onToggle(item.id)} style={{...styles.checkbox, ...(item.completed ? styles.checkboxChecked : {})}}>{item.completed && <Icons.Check />}</button>
+              <div style={styles.itemContent}>
+                <span style={{...styles.itemText, ...(item.completed ? styles.itemTextCompleted : {})}}>{item.text}</span>
+                <div style={styles.itemMeta}>
+                  <span style={{...styles.typeBadge, background: typeColors[item.type]?.bg, color: typeColors[item.type]?.text}}>{item.type}</span>
+                  {item.date && <span style={styles.dateBadge}>{new Date(item.date + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span>}
+                  {showCreator && item.createdBy && <span style={styles.creatorBadge}>{getPartnerName(item.createdBy)}</span>}
+                  {item.isChoreTask && <span style={styles.choreTaskBadge}>↻ Rotating</span>}
+                </div>
+              </div>
+              <div style={styles.itemActions}>
+                {onMoveToShared && !item.isChoreTask && !item.completed && <button onClick={() => onMoveToShared(item.id)} style={styles.actionButton} title="Move to Shared">👥</button>}
+                {!item.isChoreTask && <button onClick={() => onDelete(item.id)} style={styles.actionButton}><Icons.Trash /></button>}
+              </div>
+            </div>
+          ))}
+        </div>
+      );
+    }
+
+    // Add Item Form Component
+    function AddItemForm({ newItemText, setNewItemText, newItemType, setNewItemType, newItemDate, setNewItemDate, onSubmit, onCancel, showSharedToggle, saveToShared, setSaveToShared }) {
+      return (
+        <div style={styles.addForm}>
+          <input type="text" value={newItemText} onChange={(e) => setNewItemText(e.target.value)} placeholder="What needs to be done?" style={styles.input} autoFocus />
+          <div style={styles.formRow}>
+            <select value={newItemType} onChange={(e) => setNewItemType(e.target.value)} style={styles.select}>
+              <option value="task">Task</option>
+              <option value="event">Event</option>
+              <option value="need">Need</option>
+            </select>
+            <input type="date" value={newItemDate} onChange={(e) => setNewItemDate(e.target.value)} style={styles.dateInput} />
+          </div>
+          {showSharedToggle && (
+            <button onClick={() => setSaveToShared(!saveToShared)} style={{...styles.sharedToggle, ...(saveToShared ? styles.sharedToggleActive : {})}}>
+              {saveToShared ? '👥 Shared' : '👤 Personal'}
+            </button>
+          )}
+          <div style={styles.formActions}>
+            <button onClick={onSubmit} style={styles.submitButton}>Add</button>
+            <button onClick={onCancel} style={styles.cancelButton}>Cancel</button>
+          </div>
+        </div>
+      );
+    }
+
+    // Styles
+    const styles = {
+      loadingContainer: { display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '100vh', background: '#F7F8FC' },
+      loginContainer: { display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh', background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', padding: '20px' },
+      loginCard: { background: 'white', borderRadius: '24px', padding: '40px 32px', width: '100%', maxWidth: '360px', textAlign: 'center', boxShadow: '0 20px 60px rgba(0,0,0,0.3)' },
+      logoContainer: { marginBottom: '32px' },
+      logo: { width: '64px', height: '64px', background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', borderRadius: '20px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', margin: '0 auto 16px' },
+      appTitle: { fontSize: '28px', fontWeight: '800', color: '#2D3748', margin: '0 0 8px 0' },
+      tagline: { fontSize: '15px', color: '#718096', margin: 0 },
+      whoAreYou: { fontSize: '16px', color: '#4A5568', marginBottom: '20px' },
+      partnerButtons: { display: 'flex', gap: '12px', marginBottom: '24px' },
+      partnerButton: { flex: 1, padding: '16px 20px', fontSize: '16px', fontWeight: '600', border: 'none', borderRadius: '12px', cursor: 'pointer', color: 'white' },
+      partner1Button: { background: 'linear-gradient(135deg, #48BB78 0%, #38A169 100%)' },
+      partner2Button: { background: 'linear-gradient(135deg, #ED8936 0%, #DD6B20 100%)' },
+      editNamesButton: { background: 'none', border: 'none', color: '#667eea', fontSize: '14px', cursor: 'pointer' },
+      settingsForm: { display: 'flex', flexDirection: 'column', gap: '12px' },
+      settingsInput: { padding: '12px 16px', fontSize: '16px', border: '2px solid #E2E8F0', borderRadius: '12px', outline: 'none' },
+      saveButton: { padding: '14px', fontSize: '16px', fontWeight: '600', background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white', border: 'none', borderRadius: '12px', cursor: 'pointer' },
+      container: { minHeight: '100vh', background: '#F7F8FC' },
+      header: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '20px 24px', background: 'white', borderBottom: '1px solid #E2E8F0' },
+      headerLeft: { display: 'flex', alignItems: 'center', gap: '12px' },
+      greeting: { fontSize: '18px', fontWeight: '700', color: '#2D3748' },
+      switchButton: { padding: '8px 16px', fontSize: '14px', fontWeight: '600', background: '#EDF2F7', color: '#4A5568', border: 'none', borderRadius: '8px', cursor: 'pointer' },
+      partnerInfoBar: { background: 'white', borderBottom: '1px solid #E2E8F0' },
+      partnerInfoToggle: { display: 'flex', alignItems: 'center', gap: '10px', width: '100%', padding: '12px 24px', background: 'transparent', border: 'none', cursor: 'pointer', fontSize: '14px', fontWeight: '600', color: '#E53E3E' },
+      expandIcon: { marginLeft: 'auto', fontSize: '10px', color: '#A0AEC0' },
+      partnerInfoCard: { padding: '0 24px 16px' },
+      partnerInfoContent: { background: 'linear-gradient(135deg, #FFF5F5 0%, #FED7D7 100%)', borderRadius: '12px', padding: '16px' },
+      infoRow: { display: 'flex', alignItems: 'center', gap: '12px', padding: '8px 0' },
+      infoIcon: { fontSize: '18px' },
+      infoText: { fontSize: '14px', color: '#2D3748', fontWeight: '500' },
+      editInfoButton: { marginTop: '12px', padding: '8px 16px', fontSize: '13px', fontWeight: '600', background: 'white', color: '#E53E3E', border: '1px solid #E53E3E', borderRadius: '8px', cursor: 'pointer' },
+      partnerInfoForm: { background: '#F7F8FC', borderRadius: '12px', padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px' },
+      infoFormRow: { display: 'flex', flexDirection: 'column', gap: '4px' },
+      infoLabel: { fontSize: '12px', fontWeight: '600', color: '#718096', textTransform: 'uppercase' },
+      infoInput: { padding: '10px 12px', fontSize: '14px', border: '2px solid #E2E8F0', borderRadius: '8px', outline: 'none' },
+      saveInfoButton: { padding: '10px 16px', fontSize: '14px', fontWeight: '600', background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white', border: 'none', borderRadius: '8px', cursor: 'pointer' },
+      nav: { display: 'flex', background: 'white', borderBottom: '1px solid #E2E8F0', overflowX: 'auto' },
+      navButton: { flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px', padding: '12px 8px', background: 'none', border: 'none', color: '#A0AEC0', fontSize: '11px', fontWeight: '600', cursor: 'pointer', minWidth: '60px' },
+      navButtonActive: { color: '#667eea', borderBottom: '2px solid #667eea' },
+      main: { padding: '16px', maxWidth: '600px', margin: '0 auto' },
+      section: { background: 'white', borderRadius: '16px', padding: '20px', boxShadow: '0 2px 8px rgba(0,0,0,0.04)' },
+      sectionTitle: { fontSize: '20px', fontWeight: '700', color: '#2D3748', margin: '0 0 16px 0' },
+      filterBar: { display: 'flex', gap: '8px', marginBottom: '16px' },
+      filterButton: { padding: '8px 16px', fontSize: '13px', fontWeight: '600', background: '#EDF2F7', color: '#718096', border: 'none', borderRadius: '20px', cursor: 'pointer' },
+      filterButtonActive: { background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white' },
+      emptyState: { textAlign: 'center', padding: '40px 20px', color: '#A0AEC0' },
+      emptyText: { textAlign: 'center', color: '#A0AEC0', padding: '20px' },
+      itemList: { display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '16px' },
+      itemCard: { display: 'flex', alignItems: 'flex-start', gap: '12px', padding: '14px', background: '#F7F8FC', borderRadius: '12px' },
+      choreTaskCard: { background: 'linear-gradient(135deg, #F0FFF4 0%, #C6F6D5 100%)', border: '1px solid #9AE6B4' },
+      itemCompleted: { opacity: 0.6 },
+      checkbox: { width: '24px', height: '24px', borderRadius: '50%', border: '2px solid #CBD5E0', background: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0 },
+      checkboxChecked: { background: 'linear-gradient(135deg, #48BB78 0%, #38A169 100%)', border: 'none', color: 'white' },
+      itemContent: { flex: 1, minWidth: 0 },
+      itemText: { fontSize: '15px', fontWeight: '600', color: '#2D3748', display: 'block', marginBottom: '6px' },
+      itemTextCompleted: { textDecoration: 'line-through', color: '#A0AEC0' },
+      itemMeta: { display: 'flex', flexWrap: 'wrap', gap: '6px' },
+      typeBadge: { fontSize: '10px', fontWeight: '700', padding: '3px 8px', borderRadius: '10px', textTransform: 'uppercase' },
+      dateBadge: { fontSize: '11px', color: '#718096', fontWeight: '600' },
+      creatorBadge: { fontSize: '11px', color: '#718096', fontWeight: '500' },
+      choreTaskBadge: { fontSize: '10px', fontWeight: '700', padding: '3px 8px', borderRadius: '10px', background: '#48BB78', color: 'white' },
+      itemActions: { display: 'flex', gap: '4px' },
+      actionButton: { width: '32px', height: '32px', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'transparent', border: 'none', color: '#A0AEC0', cursor: 'pointer', borderRadius: '8px' },
+      addButton: { display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', width: '100%', padding: '14px', background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white', border: 'none', borderRadius: '12px', fontSize: '15px', fontWeight: '600', cursor: 'pointer' },
+      addForm: { background: '#F7F8FC', borderRadius: '12px', padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px' },
+      input: { padding: '12px 16px', fontSize: '15px', border: '2px solid #E2E8F0', borderRadius: '10px', outline: 'none' },
+      formRow: { display: 'flex', gap: '10px' },
+      select: { flex: 1, padding: '10px 12px', fontSize: '14px', border: '2px solid #E2E8F0', borderRadius: '8px', outline: 'none', background: 'white' },
+      dateInput: { flex: 1, padding: '10px 12px', fontSize: '14px', border: '2px solid #E2E8F0', borderRadius: '8px', outline: 'none' },
+      sharedToggle: { padding: '10px 16px', fontSize: '14px', fontWeight: '600', background: '#EDF2F7', color: '#4A5568', border: 'none', borderRadius: '8px', cursor: 'pointer' },
+      sharedToggleActive: { background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white' },
+      formActions: { display: 'flex', gap: '10px' },
+      submitButton: { flex: 1, padding: '12px', fontSize: '15px', fontWeight: '600', background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white', border: 'none', borderRadius: '10px', cursor: 'pointer' },
+      cancelButton: { flex: 1, padding: '12px', fontSize: '15px', fontWeight: '600', background: '#EDF2F7', color: '#4A5568', border: 'none', borderRadius: '10px', cursor: 'pointer' },
+      formLabel: { fontSize: '14px', fontWeight: '600', color: '#4A5568' },
+      checkboxLabel: { display: 'flex', alignItems: 'center', gap: '8px', fontSize: '14px', color: '#4A5568' },
+      historyToggle: { marginBottom: '16px', padding: '8px 16px', fontSize: '13px', fontWeight: '600', background: '#EDF2F7', color: '#4A5568', border: 'none', borderRadius: '8px', cursor: 'pointer' },
+      historyList: { background: '#F7F8FC', borderRadius: '12px', padding: '12px', marginBottom: '16px', maxHeight: '200px', overflowY: 'auto' },
+      historyItem: { padding: '8px 0', borderBottom: '1px solid #E2E8F0', display: 'flex', flexDirection: 'column', gap: '2px' },
+      historyChore: { fontSize: '14px', fontWeight: '600', color: '#2D3748' },
+      historyMeta: { fontSize: '12px', color: '#718096' },
+      choreList: { display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '16px' },
+      choreCard: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '14px', background: '#F7F8FC', borderRadius: '12px' },
+      choreInfo: { display: 'flex', flexDirection: 'column', gap: '4px' },
+      choreName: { fontSize: '15px', fontWeight: '600', color: '#2D3748' },
+      choreAssignee: { fontSize: '13px', color: '#667eea', fontWeight: '500' },
+      lastDone: { fontSize: '11px', color: '#A0AEC0' },
+      choreActions: { display: 'flex', gap: '8px' },
+      doneButton: { width: '36px', height: '36px', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'linear-gradient(135deg, #48BB78 0%, #38A169 100%)', color: 'white', border: 'none', borderRadius: '10px', cursor: 'pointer' },
+      deleteChoreButton: { width: '36px', height: '36px', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#FED7D7', color: '#C53030', border: 'none', borderRadius: '10px', cursor: 'pointer' },
+      analyticsContainer: { display: 'flex', flexDirection: 'column', gap: '20px' },
+      statsGrid: { display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px' },
+      statCard: { background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', borderRadius: '12px', padding: '16px 8px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px' },
+      statNumber: { fontSize: '24px', fontWeight: '800', color: 'white' },
+      statLabel: { fontSize: '10px', fontWeight: '600', color: 'rgba(255,255,255,0.8)', textTransform: 'uppercase' },
+      analyticsSection: { background: '#F7F8FC', borderRadius: '12px', padding: '16px' },
+      analyticsSectionTitle: { fontSize: '14px', fontWeight: '700', color: '#4A5568', margin: '0 0 12px 0', textTransform: 'uppercase' },
+      balanceBar: { display: 'flex', height: '32px', borderRadius: '8px', overflow: 'hidden' },
+      balanceBarLeft: { background: 'linear-gradient(135deg, #48BB78 0%, #38A169 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontWeight: '700', fontSize: '14px', minWidth: '40px' },
+      balanceBarRight: { background: 'linear-gradient(135deg, #ED8936 0%, #DD6B20 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontWeight: '700', fontSize: '14px', minWidth: '40px' },
+      balanceLabels: { display: 'flex', justifyContent: 'space-between', marginTop: '8px', fontSize: '12px', color: '#718096', fontWeight: '600' },
+      calendarHeader: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' },
+      calendarTitle: { fontSize: '18px', fontWeight: '700', color: '#2D3748', margin: 0 },
+      calendarNavButton: { width: '36px', height: '36px', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#EDF2F7', border: 'none', borderRadius: '8px', fontSize: '18px', color: '#4A5568', cursor: 'pointer' },
+      calendarDayLabels: { display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '4px', marginBottom: '8px' },
+      calendarDayLabel: { textAlign: 'center', fontSize: '12px', fontWeight: '600', color: '#718096', padding: '8px 0' },
+      calendarGrid: { display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '4px' },
+      calendarDay: { aspectRatio: '1', background: '#F7F8FC', borderRadius: '8px', padding: '4px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', position: 'relative' },
+      calendarDayEmpty: { background: 'transparent' },
+      calendarDayToday: { background: 'linear-gradient(135deg, #E8F5E9 0%, #C8E6C9 100%)', border: '2px solid #48BB78' },
+      calendarDayClickable: { cursor: 'pointer' },
+      calendarDayNumber: { fontSize: '14px', fontWeight: '600', color: '#2D3748' },
+      calendarDot: { position: 'absolute', bottom: '4px', width: '18px', height: '18px', background: '#667eea', borderRadius: '50%', fontSize: '10px', fontWeight: '700', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center' },
+      popupOverlay: { position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '20px' },
+      popupCard: { background: 'white', borderRadius: '16px', width: '100%', maxWidth: '400px', maxHeight: '80vh', overflow: 'hidden', boxShadow: '0 20px 60px rgba(0,0,0,0.3)' },
+      popupHeader: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '20px', borderBottom: '1px solid #E2E8F0', background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)' },
+      popupTitle: { fontSize: '18px', fontWeight: '700', color: 'white', margin: 0 },
+      popupClose: { width: '32px', height: '32px', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(255,255,255,0.2)', border: 'none', borderRadius: '8px', color: 'white', fontSize: '16px', cursor: 'pointer' },
+      popupContent: { padding: '16px', maxHeight: '60vh', overflowY: 'auto' },
+      popupItem: { padding: '16px', background: '#F7F8FC', borderRadius: '12px', marginBottom: '12px' },
+      popupItemCompleted: { background: '#FAFAFA', opacity: 0.8 },
+      popupItemBadge: { display: 'inline-block', fontSize: '11px', fontWeight: '700', padding: '4px 10px', borderRadius: '12px', textTransform: 'uppercase', marginBottom: '8px' },
+      popupItemText: { fontSize: '16px', fontWeight: '600', color: '#2D3748', marginBottom: '8px', lineHeight: '1.4' },
+      popupItemMeta: { fontSize: '13px', color: '#718096' },
+    };
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<PartnerSyncApp />);
+  </script>
+</body>
+</html>
